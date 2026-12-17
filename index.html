@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Manajemen Les & SPP - Spreadsheet</title>
+<style>
+  :root{
+    --brown:#8B4513; --brown-dark:#6b3410; --orange:#E67E22;
+    --line:#c97b3d; --cell-empty:#e9ecef; --text:#222;
+    --bg:#f5f5f5; --row-num-bg:#e8f0e8; --row-num-text:#3a5a3a;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;font-family:Arial,Helvetica,sans-serif;}
+  body{background:var(--bg);padding:10px;color:var(--text);}
+
+  .sheet{
+    max-width:1350px;margin:0 auto 20px;background:#fff;
+    border:1px solid #bbb;overflow:hidden;
+    box-shadow:0 4px 18px rgba(0,0,0,.08);
+  }
+
+  /* TITLE */
+  .title-bar{
+    background:var(--brown);color:#f5d6a8;
+    display:flex;align-items:center;justify-content:center;gap:10px;
+    padding:14px 10px;font-weight:900;font-size:24px;letter-spacing:2px;
+    font-family:'Impact','Arial Black',sans-serif;
+    text-shadow:1px 1px 0 #4a2508;
+  }
+  .title-bar .ico{font-size:30px;}
+
+  /* SUMMARY */
+  .summary{display:grid;grid-template-columns:repeat(4,1fr);background:var(--brown);}
+  .sum-item{display:grid;grid-template-columns:1fr 1fr;border-right:2px solid var(--line);}
+  .sum-item:last-child{border-right:none;}
+  .sum-label{
+    background:var(--orange);color:#fff;font-weight:800;font-size:12px;
+    display:flex;align-items:center;justify-content:center;
+    padding:10px 6px;text-align:center;border-bottom:2px solid var(--line);
+  }
+  .sum-val{
+    background:#fbe3cc;color:#5a2d0c;font-weight:800;font-size:13px;
+    display:flex;align-items:center;justify-content:center;
+    padding:10px 6px;text-align:center;border-bottom:2px solid var(--line);
+  }
+
+  /* TABS */
+  .tabs{display:flex;background:#fff8ef;border-bottom:2px solid var(--line);}
+  .tab{
+    flex:1;padding:12px;text-align:center;cursor:pointer;
+    font-weight:800;font-size:13px;color:#8B4513;
+    border-right:2px solid var(--line);transition:.2s;
+  }
+  .tab:last-child{border-right:none;}
+  .tab:hover{background:#fdebd6;}
+  .tab.active{background:var(--orange);color:#fff;}
+
+  /* TOOLBAR */
+  .toolbar{
+    display:flex;flex-wrap:wrap;gap:8px;
+    padding:10px 12px;background:#fff8ef;
+    border-bottom:2px solid var(--line);align-items:center;
+  }
+  .toolbar input,.toolbar select{
+    padding:8px 12px;border:1.5px solid var(--line);
+    border-radius:8px;font-size:13px;background:#fff;color:#333;outline:none;
+  }
+  .toolbar button{
+    padding:8px 14px;border:none;
+    border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;
+    background:var(--brown);color:#fff;
+  }
+  .toolbar button:hover{background:var(--brown-dark);}
+  .toolbar button.green{background:#27ae60;}
+  .toolbar button.green:hover{background:#1e8449;}
+  .toolbar button.danger{background:#c0392b;}
+  .toolbar button.danger:hover{background:#922b21;}
+  .toolbar button.wa{background:#25D366;color:#fff;}
+  .toolbar button.wa:hover{background:#1da851;}
+  .toolbar .spacer{flex:1;}
+
+  /* TABLE SPREADSHEET */
+  .table-scroll{overflow-x:auto;overflow-y:auto;max-height:68vh;}
+  table.spreadsheet{width:100%;border-collapse:collapse;table-layout:fixed;min-width:1100px;}
+  table.spreadsheet col.c-num{width:48px;}
+  table.spreadsheet col.c-tgl{width:125px;}
+  table.spreadsheet col.c-jenis{width:150px;}
+  table.spreadsheet col.c-sub{width:170px;}
+  table.spreadsheet col.c-siswa{width:150px;}
+  table.spreadsheet col.c-kelas{width:85px;}
+  table.spreadsheet col.c-metode{width:130px;}
+  table.spreadsheet col.c-nom{width:120px;}
+  table.spreadsheet col.c-status{width:115px;}
+  table.spreadsheet col.c-act{width:45px;}
+
+  /* ✅ HEADER TABEL: TULISAN PUTIH */
+  thead th{
+    background:#d99b52;
+    color:#ffffff;                    /* <-- PUTIH */
+    font-weight:800;font-size:12.5px;
+    padding:9px 6px;text-align:center;
+    border:1.5px solid var(--line);
+    position:sticky;top:0;z-index:2;white-space:nowrap;
+    text-shadow:0 1px 2px rgba(0,0,0,.35); /* biar tetap kebaca di background terang */
+  }
+
+  tbody td.rownum{
+    background:var(--row-num-bg);color:var(--row-num-text);
+    font-weight:700;font-size:12px;text-align:center;
+    border:1.5px solid var(--line);user-select:none;
+  }
+  tbody td{
+    border:1.5px solid var(--line);padding:0;height:34px;
+    vertical-align:middle;
+  }
+
+  .cell-input,.cell-date{
+    width:100%;height:100%;border:none;outline:none;
+    background:#fff;padding:0 8px;font-size:12.5px;
+    font-weight:600;color:#222;
+  }
+  .cell-date{font-family:inherit;font-size:12px;padding:0 5px;}
+  .cell-input:focus,.cell-date:focus{background:#fff8e6;box-shadow:inset 0 0 0 2px var(--orange);}
+
+  .cell-select{
+    border:none;outline:none;background:var(--cell-empty);
+    border-radius:14px;margin:3px;
+    width:calc(100% - 6px);height:calc(100% - 6px);
+    padding:0 26px 0 10px;font-size:12px;font-weight:700;color:#222;
+    appearance:none;-webkit-appearance:none;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6'><path d='M0 0l5 6 5-6z' fill='%23555'/></svg>");
+    background-repeat:no-repeat;background-position:right 9px center;
+    cursor:pointer;
+  }
+  .cell-select:focus{box-shadow:inset 0 0 0 2px var(--orange);}
+  .cell-select.filled-masuk{background-color:#f7c68a;}
+  .cell-select.filled-keluar{background-color:#f0a35e;}
+  .cell-select.filled-tunggakan{background-color:#f7d97a;}
+  .cell-select.filled-lunas{background-color:#b8e0c2;}
+
+  .nom-input{
+    width:100%;height:100%;border:none;outline:none;background:#fff;
+    padding:0 8px;font-size:12.5px;font-weight:700;color:#27ae60;text-align:right;
+  }
+  .nom-input:focus{background:#fff8e6;box-shadow:inset 0 0 0 2px var(--orange);}
+
+  .del-btn{
+    width:100%;height:100%;border:none;background:none;
+    color:#c0392b;font-weight:900;font-size:15px;cursor:pointer;
+  }
+  .del-btn:hover{background:#fdecea;}
+
+  /* PANELS */
+  .panel{display:none;padding:14px;background:#fff;}
+  .panel.active{display:block;}
+  .panel-title{
+    font-weight:800;font-size:15px;color:var(--brown);
+    padding:10px 12px;background:#fff8ef;
+    border-bottom:2px solid var(--line);margin:-14px -14px 14px;
+  }
+
+  /* REKAP TABLE */
+  .rekap-table{width:100%;border-collapse:collapse;font-size:13px;}
+  .rekap-table th{
+    background:var(--brown);color:#fff;padding:10px;
+    text-align:left;font-size:12px;
+  }
+  .rekap-table td{padding:9px 10px;border-bottom:1px solid #ead9c5;}
+  .rekap-table tr:hover{background:#fff8ef;}
+  .rekap-table .lunas{color:#27ae60;font-weight:800;}
+  .rekap-table .belum{color:#c0392b;font-weight:800;}
+
+  /* WA MODAL */
+  .modal-overlay{
+    display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);
+    z-index:100;align-items:center;justify-content:center;padding:16px;
+  }
+  .modal-overlay.show{display:flex;}
+  .modal{
+    background:#fff;border-radius:12px;max-width:420px;width:100%;
+    max-height:90vh;overflow:auto;padding:22px;
+    box-shadow:0 10px 30px rgba(0,0,0,.3);
+  }
+  .modal h3{color:var(--brown);margin-bottom:8px;font-size:17px;}
+  .modal p{font-size:13px;color:#555;margin-bottom:14px;line-height:1.5;}
+  .modal input,.modal textarea{
+    width:100%;padding:10px;border:1.5px solid var(--line);
+    border-radius:8px;font-size:13px;margin-bottom:10px;
+    font-family:inherit;outline:none;
+  }
+  .modal textarea{min-height:110px;resize:vertical;}
+  .modal .actions{display:flex;gap:8px;}
+  .modal .actions button{
+    flex:1;padding:11px;border:none;border-radius:8px;
+    font-weight:800;cursor:pointer;font-size:13px;
+  }
+  .modal .btn-wa{background:#25D366;color:#fff;}
+  .modal .btn-wa:hover{background:#1da851;}
+  .modal .btn-close{background:#eee;color:#333;}
+  .modal .btn-close:hover{background:#ddd;}
+
+  /* toast */
+  .toast{
+    position:fixed;bottom:20px;right:20px;background:#2c3e50;color:#fff;
+    padding:10px 18px;border-radius:8px;font-size:13px;font-weight:600;
+    opacity:0;transition:.3s;pointer-events:none;z-index:999;
+  }
+  .toast.show{opacity:1;}
+
+  @media(max-width:800px){
+    .summary{grid-template-columns:1fr 1fr;}
+    .title-bar{font-size:18px;}
+  }
+</style>
+</head>
+<body>
+
+<div class="sheet">
+  <div class="title-bar">
+    <span class="ico">📚</span> JADWAL LES & BAYAR SPP
+  </div>
+
+  <div class="summary">
+    <div class="sum-item"><div class="sum-label">TOTAL SPP MASUK</div><div class="sum-val" id="sMasuk">Rp0</div></div>
+    <div class="sum-item"><div class="sum-label">TUNGGAKAN SPP</div><div class="sum-val" id="sTunggakan">Rp0</div></div>
+    <div class="sum-item"><div class="sum-label">OPERASIONAL LES</div><div class="sum-val" id="sKeluar">Rp0</div></div>
+    <div class="sum-item"><div class="sum-label">KEUNTUNGAN BERSIH</div><div class="sum-val" id="sBersih">Rp0</div></div>
+  </div>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab('transaksi', this)">💰 Transaksi SPP</div>
+    <div class="tab" onclick="switchTab('jadwal', this)">📅 Jadwal Les</div>
+    <div class="tab" onclick="switchTab('rekap', this)">👤 Rekap Siswa</div>
+    <div class="tab" onclick="switchTab('wa', this)">📱 Reminder WA</div>
+  </div>
+
+  <!-- TAB TRANSAKSI -->
+  <div id="panel-transaksi" class="panel active">
+    <div class="toolbar">
+      <input type="month" id="filterMonth" onchange="render()" title="Filter bulan">
+      <input type="text" id="search" placeholder="🔍 Cari siswa/kelas/sub..." oninput="render()">
+      <button onclick="clearFilter()">Reset Filter</button>
+      <span class="spacer"></span>
+      <button class="green" onclick="exportJSON()">💾 Backup JSON</button>
+      <button class="green" onclick="document.getElementById('importFile').click()">📂 Restore JSON</button>
+      <input type="file" id="importFile" accept=".json" style="display:none" onchange="importJSON(event)">
+      <button onclick="exportCSV()">⬇ Export CSV</button>
+      <button class="danger" onclick="wipeAll()">🗑 Hapus Semua</button>
+    </div>
+
+    <div class="table-scroll">
+      <table class="spreadsheet">
+        <colgroup>
+          <col class="c-num"><col class="c-tgl"><col class="c-jenis"><col class="c-sub">
+          <col class="c-siswa"><col class="c-kelas"><col class="c-metode">
+          <col class="c-nom"><col class="c-status"><col class="c-act">
+        </colgroup>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>📅 Tanggal</th>
+            <th>🏷️ Jenis</th>
+            <th>📂 Sub Kategori</th>
+            <th>👤 Nama Siswa</th>
+            <th>🏫 Kelas</th>
+            <th>💳 Metode</th>
+            <th>💰 Nominal</th>
+            <th>✅ Status</th>
+            <th>🗑</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- TAB JADWAL -->
+  <div id="panel-jadwal" class="panel">
+    <div class="panel-title">📅 Jadwal Les (Format Spreadsheet)</div>
+
+    <div class="table-scroll">
+      <table class="spreadsheet" id="jadwalTable">
+        <colgroup>
+          <col style="width:48px;">
+          <col style="width:160px;">
+          <col style="width:170px;">
+          <col style="width:130px;">
+          <col style="width:120px;">
+          <col style="width:120px;">
+          <col style="width:150px;">
+          <col style="width:120px;">
+        </colgroup>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>👤 Nama Siswa</th>
+            <th>🏫 Kelas</th>
+            <th>📅 Hari</th>
+            <th>⏰ Mulai</th>
+            <th>⏰ Selesai</th>
+            <th>👨‍🏫 Tutor</th>
+            <th>📍 Ruang</th>
+          </tr>
+        </thead>
+        <tbody id="jadwalTbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- TAB REKAP -->
+  <div id="panel-rekap" class="panel">
+    <div class="panel-title">👤 Rekap per Siswa</div>
+    <div id="rekapWrap"></div>
+  </div>
+
+  <!-- TAB WA -->
+  <div id="panel-wa" class="panel">
+    <div class="panel-title">📱 Reminder WhatsApp ke Orang Tua</div>
+    <div class="toolbar" style="border:none;background:#fff;padding:0 0 10px;">
+      <input type="text" id="waSearch" placeholder="🔍 Cari nama siswa..." oninput="renderWAList()">
+      <button class="wa" onclick="renderWAList()">🔄 Refresh</button>
+    </div>
+    <div id="waList"></div>
+  </div>
+</div>
+
+<!-- MODAL WA -->
+<div class="modal-overlay" id="waModal">
+  <div class="modal">
+    <h3>📱 Kirim Reminder WhatsApp</h3>
+    <p id="waModalInfo"></p>
+    <input type="text" id="waPhone" placeholder="Nomor WA orang tua (628xxxxxxxxx)">
+    <textarea id="waMessage"></textarea>
+    <div class="actions">
+      <button class="btn-close" onclick="closeWAModal()">Tutup</button>
+      <button class="btn-wa" onclick="openWA()">💬 Buka WhatsApp</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ================= KONFIG ================= */
+const ROWS_TOTAL = 40;
+const START_ROW_NUM = 1;
+
+const JADWAL_ROWS_TOTAL = 30;
+const JADWAL_START_ROW_NUM = 1;
+
+const JENIS = ['SPP Masuk','Tunggakan SPP','Operasional Les','Gaji Tutor','Lainnya'];
+const SUBS = {
+  'SPP Masuk':       ['SPP Bulanan','SPP Semester','Biaya Pendaftaran','Les Privat'],
+  'Tunggakan SPP':   ['SPP Belum Bayar','SPP Telat 1 Bulan','SPP Telat 2 Bulan'],
+  'Operasional Les': ['Listrik & Wifi','ATK & Buku','Kebersihan','Sewa Ruang','Konsumsi'],
+  'Gaji Tutor':      ['Gaji Bulanan Tutor','Bonus Tutor','Transport Tutor'],
+  'Lainnya':         ['Lain-lain']
+};
+const METODE = ['Cash','Transfer BCA','Transfer BRI','Transfer Mandiri','DANA','OVO','GoPay','QRIS'];
+const STATUS = ['Lunas','Belum Bayar','Sebagian','Dibatalkan'];
+const HARI = ['Senin','Selasa','Rabu','Kamis','Jumat','Sabtu','Minggu'];
+
+/* ================= STATE ================= */
+let rows = JSON.parse(localStorage.getItem('lesSppRows') || 'null');
+let jadwal = JSON.parse(localStorage.getItem('lesSppJadwal') || 'null');
+let waContacts = JSON.parse(localStorage.getItem('lesSppWA') || '{}');
+
+if(!rows){
+  rows = [
+    {tgl:'2025-01-01', jenis:'SPP Masuk',       sub:'SPP Bulanan',      siswa:'Ahmad Fauzi',   kelas:'5A', metode:'Transfer BRI', nominal:350000, status:'Lunas'},
+    {tgl:'2025-01-02', jenis:'SPP Masuk',       sub:'SPP Bulanan',      siswa:'Siti Aisyah',   kelas:'5A', metode:'Cash',         nominal:350000, status:'Lunas'},
+    {tgl:'2025-01-03', jenis:'Tunggakan SPP',   sub:'SPP Belum Bayar',  siswa:'Budi Santoso',  kelas:'6B', metode:'',             nominal:350000, status:'Belum Bayar'},
+    {tgl:'2025-01-04', jenis:'Operasional Les', sub:'Listrik & Wifi',   siswa:'',              kelas:'',   metode:'Transfer BRI', nominal:250000, status:'Lunas'},
+    {tgl:'2025-01-05', jenis:'Gaji Tutor',      sub:'Gaji Bulanan Tutor', siswa:'Bu Rina',     kelas:'',   metode:'Transfer BCA', nominal:1500000,status:'Lunas'}
+  ];
+  save();
+}
+if(!jadwal){
+  jadwal = [
+    {id:1, siswa:'Ahmad Fauzi', kelas:'5A', hari:'Senin', mulai:'15:00', selesai:'16:30', tutor:'Bu Rina', ruang:'R1'},
+    {id:2, siswa:'Siti Aisyah', kelas:'5A', hari:'Selasa', mulai:'15:00', selesai:'16:30', tutor:'Pak Dedi', ruang:'R2'},
+    {id:3, siswa:'Budi Santoso', kelas:'6B', hari:'Rabu', mulai:'16:00', selesai:'17:30', tutor:'Bu Rina', ruang:'R1'}
+  ];
+  saveJadwal();
+}
+
+function save(){ localStorage.setItem('lesSppRows', JSON.stringify(rows)); }
+function saveJadwal(){ localStorage.setItem('lesSppJadwal', JSON.stringify(jadwal)); }
+function saveWA(){ localStorage.setItem('lesSppWA', JSON.stringify(waContacts)); }
+
+/* ================= UTIL ================= */
+const rp = n => 'Rp' + Math.round(n).toLocaleString('id-ID');
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 1800);
+}
+
+function switchTab(name, el){
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+
+  if(name === 'jadwal') renderJadwal();
+  if(name === 'rekap') renderRekap();
+  if(name === 'wa') renderWAList();
+}
+
+/* ================= RENDER TRANSAKSI ================= */
+function render(){
+  const filterMonth = document.getElementById('filterMonth').value;
+  const search = document.getElementById('search').value.toLowerCase();
+
+  const filtered = rows.map((r, idx) => ({...r, _idx: idx})).filter(r => {
+    if(filterMonth && (!r.tgl || !r.tgl.startsWith(filterMonth))) return false;
+    if(search){
+      const hay = (r.siswa+' '+r.kelas+' '+r.sub+' '+r.jenis+' '+r.metode).toLowerCase();
+      if(!hay.includes(search)) return false;
+    }
+    return true;
+  });
+
+  const tbody = document.getElementById('tbody');
+  tbody.innerHTML = '';
+
+  for(let i = 0; i < ROWS_TOTAL; i++){
+    const rowNum = START_ROW_NUM + i;
+    const r = filtered[i] || null;
+    const realIdx = r ? r._idx : -1;
+
+    const tr = document.createElement('tr');
+
+    const tdNum = document.createElement('td');
+    tdNum.className = 'rownum'; tdNum.textContent = rowNum;
+    tr.appendChild(tdNum);
+
+    // TANGGAL
+    const tdTgl = document.createElement('td');
+    const inTgl = document.createElement('input');
+    inTgl.type = 'date'; inTgl.className = 'cell-date'; inTgl.value = r?.tgl || '';
+    inTgl.onchange = e => updateCell(realIdx, 'tgl', e.target.value);
+    tdTgl.appendChild(inTgl); tr.appendChild(tdTgl);
+
+    // JENIS
+    const tdJenis = document.createElement('td');
+    const selJenis = document.createElement('select');
+    selJenis.className = 'cell-select';
+    if(r?.jenis) selJenis.classList.add('filled-' + r.jenis.toLowerCase().split(' ')[0]);
+    selJenis.innerHTML = `<option value=""></option>` +
+      JENIS.map(j => `<option ${r?.jenis===j?'selected':''}>${j}</option>`).join('');
+    selJenis.onchange = e => {
+      if(realIdx < 0) createRow(i, filtered);
+      const ti = resolveIdx(i, filtered);
+      rows[ti].jenis = e.target.value; rows[ti].sub = '';
+      save(); render();
+    };
+    tdJenis.appendChild(selJenis); tr.appendChild(tdJenis);
+
+    // SUB
+    const tdSub = document.createElement('td');
+    const selSub = document.createElement('select');
+    selSub.className = 'cell-select';
+    const subs = SUBS[r?.jenis] || [];
+    selSub.innerHTML = `<option value=""></option>` +
+      subs.map(s => `<option ${r?.sub===s?'selected':''}>${s}</option>`).join('');
+    selSub.onchange = e => {
+      if(realIdx < 0) createRow(i, filtered);
+      const ti = resolveIdx(i, filtered);
+      rows[ti].sub = e.target.value;
+      save(); render();
+    };
+    tdSub.appendChild(selSub); tr.appendChild(tdSub);
+
+    // SISWA
+    const tdSiswa = document.createElement('td');
+    const inSiswa = document.createElement('input');
+    inSiswa.type = 'text'; inSiswa.className = 'cell-input';
+    inSiswa.placeholder = (r?.jenis==='SPP Masuk'||r?.jenis==='Tunggakan SPP') ? 'Nama siswa...' : '';
+    inSiswa.value = r?.siswa || '';
+    inSiswa.onchange = e => {
+      if(realIdx < 0 && e.target.value) createRow(i, filtered);
+      if(e.target.value){
+        const ti = resolveIdx(i, filtered);
+        rows[ti].siswa = e.target.value;
+        save(); render();
+      }
+    };
+    tdSiswa.appendChild(inSiswa); tr.appendChild(tdSiswa);
+
+    // KELAS
+    const tdKelas = document.createElement('td');
+    const inKelas = document.createElement('input');
+    inKelas.type = 'text'; inKelas.className = 'cell-input'; inKelas.placeholder = '5A';
+    inKelas.value = r?.kelas || '';
+    inKelas.onchange = e => {
+      if(realIdx < 0 && e.target.value) createRow(i, filtered);
+      if(e.target.value){
+        const ti = resolveIdx(i, filtered);
+        rows[ti].kelas = e.target.value;
+        save(); render();
+      }
+    };
+    tdKelas.appendChild(inKelas); tr.appendChild(tdKelas);
+
+    // METODE
+    const tdMetode = document.createElement('td');
+    const selMetode = document.createElement('select');
+    selMetode.className = 'cell-select';
+    selMetode.innerHTML = `<option value=""></option>` +
+      METODE.map(m => `<option ${r?.metode===m?'selected':''}>${m}</option>`).join('');
+    selMetode.onchange = e => {
+      if(realIdx < 0) createRow(i, filtered);
+      const ti = resolveIdx(i, filtered);
+      rows[ti].metode = e.target.value;
+      save(); render();
+    };
+    tdMetode.appendChild(selMetode); tr.appendChild(tdMetode);
+
+    // NOMINAL
+    const tdNom = document.createElement('td');
+    const inNom = document.createElement('input');
+    inNom.type = 'number'; inNom.className = 'nom-input'; inNom.placeholder = '0';
+    inNom.value = r?.nominal || '';
+    inNom.onchange = e => {
+      if(realIdx < 0 && e.target.value) createRow(i, filtered);
+      if(e.target.value){
+        const ti = resolveIdx(i, filtered);
+        rows[ti].nominal = parseFloat(e.target.value) || 0;
+        save(); render();
+      }
+    };
+    tdNom.appendChild(inNom); tr.appendChild(tdNom);
+
+    // STATUS
+    const tdStatus = document.createElement('td');
+    const selStatus = document.createElement('select');
+    selStatus.className = 'cell-select';
+    if(r?.status){
+      const key = r.status.toLowerCase().split(' ')[0];
+      if(key==='lunas') selStatus.classList.add('filled-lunas');
+      if(key==='belum') selStatus.classList.add('filled-tunggakan');
+    }
+    selStatus.innerHTML = `<option value=""></option>` +
+      STATUS.map(s => `<option ${r?.status===s?'selected':''}>${s}</option>`).join('');
+    selStatus.onchange = e => {
+      if(realIdx < 0) createRow(i, filtered);
+      const ti = resolveIdx(i, filtered);
+      rows[ti].status = e.target.value;
+      save(); render();
+    };
+    tdStatus.appendChild(selStatus); tr.appendChild(tdStatus);
+
+    // DELETE
+    const tdAct = document.createElement('td');
+    if(realIdx >= 0){
+      const btn = document.createElement('button');
+      btn.className = 'del-btn'; btn.textContent = '✕';
+      btn.onclick = () => deleteRow(realIdx);
+      tdAct.appendChild(btn);
+    }
+    tr.appendChild(tdAct);
+
+    tbody.appendChild(tr);
+  }
+  updateSummary();
+}
+
+function createRow(displayIdx, filtered){
+  rows.push({tgl:'', jenis:'', sub:'', siswa:'', kelas:'', metode:'', nominal:0, status:''});
+  save();
+}
+function resolveIdx(displayIdx, filtered){
+  const item = filtered[displayIdx];
+  if(item) return item._idx;
+  return rows.length - 1;
+}
+function updateCell(idx, field, val){
+  if(idx < 0){
+    rows.push({tgl:'', jenis:'', sub:'', siswa:'', kelas:'', metode:'', nominal:0, status:''});
+    idx = rows.length - 1;
+  }
+  rows[idx][field] = val; save(); updateSummary();
+  if(field === 'tgl') render();
+}
+function deleteRow(idx){
+  const r = rows[idx];
+  const label = r.siswa || r.sub || 'baris ini';
+  if(!confirm(`Hapus "${label}"?\n\nData yang sudah dihapus TIDAK BISA dikembalikan kecuali ada backup JSON.`)) return;
+  rows.splice(idx, 1); save(); render(); toast('Data dihapus');
+}
+function wipeAll(){
+  if(!confirm('⚠️ HAPUS SEMUA DATA TRANSAKSI?\n\nSemua catatan les & SPP akan hilang permanen.')) return;
+  if(!confirm('Yakin banget? Terakhir kali nih.')) return;
+  rows = []; save(); render(); toast('Semua data transaksi dihapus');
+}
+
+/* ================= SUMMARY ================= */
+function updateSummary(){
+  let masuk=0, tunggakan=0, keluar=0;
+  rows.forEach(r => {
+    if(!r || !r.jenis) return;
+    const nom = parseFloat(r.nominal) || 0;
+    if(r.jenis === 'SPP Masuk' && r.status !== 'Dibatalkan') masuk += nom;
+    else if(r.jenis === 'Tunggakan SPP' && r.status !== 'Lunas') tunggakan += nom;
+    else if(r.jenis === 'Operasional Les' || r.jenis === 'Gaji Tutor') keluar += nom;
+  });
+  document.getElementById('sMasuk').textContent     = rp(masuk);
+  document.getElementById('sTunggakan').textContent = rp(tunggakan);
+  document.getElementById('sKeluar').textContent    = rp(keluar);
+  document.getElementById('sBersih').textContent    = rp(masuk - keluar);
+}
+
+/* ================= JADWAL — SPREADSHEET STYLE ================= */
+function renderJadwal(){
+  const tbody = document.getElementById('jadwalTbody');
+  tbody.innerHTML = '';
+
+  for(let i = 0; i < JADWAL_ROWS_TOTAL; i++){
+    const rowNum = JADWAL_START_ROW_NUM + i;
+    const j = jadwal[i] || null;
+    const realIdx = j ? i : -1;
+
+    const tr = document.createElement('tr');
+
+    const tdNum = document.createElement('td');
+    tdNum.className = 'rownum';
+    tdNum.textContent = rowNum;
+    tr.appendChild(tdNum);
+
+    // NAMA SISWA
+    const tdSiswa = document.createElement('td');
+    const inSiswa = document.createElement('input');
+    inSiswa.type = 'text'; inSiswa.className = 'cell-input';
+    inSiswa.placeholder = 'Nama siswa...';
+    inSiswa.value = j?.siswa || '';
+    inSiswa.onchange = e => updateJadwalCell(realIdx, 'siswa', e.target.value);
+    tdSiswa.appendChild(inSiswa); tr.appendChild(tdSiswa);
+
+    // KELAS
+    const tdKelas = document.createElement('td');
+    const inKelas = document.createElement('input');
+    inKelas.type = 'text'; inKelas.className = 'cell-input'; inKelas.placeholder = '5A';
+    inKelas.value = j?.kelas || '';
+    inKelas.onchange = e => updateJadwalCell(realIdx, 'kelas', e.target.value);
+    tdKelas.appendChild(inKelas); tr.appendChild(tdKelas);
+
+    // HARI
+    const tdHari = document.createElement('td');
+    const selHari = document.createElement('select');
+    selHari.className = 'cell-select';
+    selHari.innerHTML = `<option value=""></option>` +
+      HARI.map(h => `<option ${j?.hari===h?'selected':''}>${h}</option>`).join('');
+    selHari.onchange = e => updateJadwalCell(realIdx, 'hari', e.target.value);
+    tdHari.appendChild(selHari); tr.appendChild(tdHari);
+
+    // MULAI
+    const tdMulai = document.createElement('td');
+    const inMulai = document.createElement('input');
+    inMulai.type = 'time'; inMulai.className = 'cell-date';
+    inMulai.value = j?.mulai || '';
+    inMulai.onchange = e => updateJadwalCell(realIdx, 'mulai', e.target.value);
+    tdMulai.appendChild(inMulai); tr.appendChild(tdMulai);
+
+    // SELESAI
+    const tdSelesai = document.createElement('td');
+    const inSelesai = document.createElement('input');
+    inSelesai.type = 'time'; inSelesai.className = 'cell-date';
+    inSelesai.value = j?.selesai || '';
+    inSelesai.onchange = e => updateJadwalCell(realIdx, 'selesai', e.target.value);
+    tdSelesai.appendChild(inSelesai); tr.appendChild(tdSelesai);
+
+    // TUTOR
+    const tdTutor = document.createElement('td');
+    const selTutor = document.createElement('select');
+    selTutor.className = 'cell-select';
+    const tutors = ['Bu Rina','Pak Dedi','Bu Sari','Pak Andi','Bu Maya','Pak Budi'];
+    selTutor.innerHTML = `<option value=""></option>` +
+      tutors.map(t => `<option ${j?.tutor===t?'selected':''}>${t}</option>`).join('');
+    selTutor.onchange = e => updateJadwalCell(realIdx, 'tutor', e.target.value);
+    tdTutor.appendChild(selTutor); tr.appendChild(tdTutor);
+
+    // RUANG
+    const tdRuang = document.createElement('td');
+    const selRuang = document.createElement('select');
+    selRuang.className = 'cell-select';
+    const ruangs = ['R1','R2','R3','R4','Online'];
+    selRuang.innerHTML = `<option value=""></option>` +
+      ruangs.map(r => `<option ${j?.ruang===r?'selected':''}>${r}</option>`).join('');
+    selRuang.onchange = e => updateJadwalCell(realIdx, 'ruang', e.target.value);
+    tdRuang.appendChild(selRuang); tr.appendChild(tdRuang);
+
+    tbody.appendChild(tr);
+  }
+}
+
+function updateJadwalCell(idx, field, val){
+  if(idx < 0){
+    if(!val) return;
+    jadwal.push({id:Date.now(), siswa:'', kelas:'', hari:'', mulai:'', selesai:'', tutor:'', ruang:''});
+    idx = jadwal.length - 1;
+  }
+  jadwal[idx][field] = val;
+  saveJadwal();
+  if(field === 'hari' || field === 'mulai' || field === 'selesai') renderJadwal();
+}
+
+/* ================= REKAP PER SISWA ================= */
+function renderRekap(){
+  const map = {};
+
+  rows.forEach(r => {
+    if(!r || !r.siswa) return;
+    const key = r.siswa.trim();
+    if(!map[key]) map[key] = {nama:key, kelas:r.kelas||'', totalBayar:0, jumlahTx:0, tunggakan:0, jadwal:[]};
+    if(r.kelas && !map[key].kelas) map[key].kelas = r.kelas;
+
+    const nom = parseFloat(r.nominal) || 0;
+    if(r.jenis === 'SPP Masuk' && r.status === 'Lunas'){
+      map[key].totalBayar += nom;
+      map[key].jumlahTx++;
+    } else if(r.jenis === 'Tunggakan SPP' && r.status !== 'Lunas'){
+      map[key].tunggakan += nom;
+    }
+  });
+
+  jadwal.forEach(j => {
+    if(!j || !j.siswa) return;
+    const key = j.siswa.trim();
+    if(!map[key]) map[key] = {nama:key, kelas:j.kelas||'', totalBayar:0, jumlahTx:0, tunggakan:0, jadwal:[]};
+    if(j.kelas && !map[key].kelas) map[key].kelas = j.kelas;
+    map[key].jadwal.push(j);
+  });
+
+  const list = Object.values(map).sort((a,b) => b.totalBayar - a.totalBayar);
+  const wrap = document.getElementById('rekapWrap');
+  if(list.length === 0){
+    wrap.innerHTML = '<div style="text-align:center;padding:30px;color:#999;font-style:italic;">Belum ada data siswa.</div>';
+    return;
+  }
+
+  wrap.innerHTML = `
+    <table class="rekap-table">
+      <thead>
+        <tr>
+          <th>#</th><th>Nama Siswa</th><th>Kelas</th>
+          <th>Total Bayar</th><th>Transaksi Lunas</th>
+          <th>Tunggakan</th><th>Jadwal Les</th><th>Aksi</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${list.map((s, i) => `
+          <tr>
+            <td>${i+1}</td>
+            <td><b>${s.nama}</b></td>
+            <td>${s.kelas || '-'}</td>
+            <td style="color:#27ae60;font-weight:700;">${rp(s.totalBayar)}</td>
+            <td>${s.jumlahTx}x</td>
+            <td class="${s.tunggakan > 0 ? 'belum' : 'lunas'}">${rp(s.tunggakan)}</td>
+            <td>${s.jadwal.length} sesi</td>
+            <td>
+              <button onclick="openWAFor('${s.nama.replace(/'/g,"\\'")}', ${s.tunggakan})"
+                style="background:#25D366;color:#fff;border:none;padding:5px 10px;border-radius:6px;cursor:pointer;font-size:11px;font-weight:700;">📱 WA</button>
+            </td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
+}
+
+/* ================= REMINDER WA ================= */
+function renderWAList(){
+  const search = (document.getElementById('waSearch')?.value || '').toLowerCase();
+
+  const map = {};
+  rows.forEach(r => {
+    if(!r || !r.siswa) return;
+    const key = r.siswa.trim();
+    if(!map[key]) map[key] = {nama:key, kelas:r.kelas||'', tunggakan:0};
+    if(r.jenis === 'Tunggakan SPP' && r.status !== 'Lunas'){
+      map[key].tunggakan += parseFloat(r.nominal) || 0;
+    }
+  });
+
+  const list = Object.values(map).filter(s =>
+    !search || s.nama.toLowerCase().includes(search)
+  );
+
+  const wrap = document.getElementById('waList');
+  if(list.length === 0){
+    wrap.innerHTML = '<div style="text-align:center;padding:30px;color:#999;font-style:italic;">Belum ada siswa dengan data.</div>';
+    return;
+  }
+
+  wrap.innerHTML = `
+    <table class="rekap-table">
+      <thead>
+        <tr><th>#</th><th>Nama Siswa</th><th>Kelas</th><th>Tunggakan</th><th>Kontak WA</th><th>Aksi</th></tr>
+      </thead>
+      <tbody>
+        ${list.map((s, i) => {
+          const phone = waContacts[s.nama] || '';
+          return `
+            <tr>
+              <td>${i+1}</td>
+              <td><b>${s.nama}</b></td>
+              <td>${s.kelas || '-'}</td>
+              <td class="${s.tunggakan > 0 ? 'belum' : 'lunas'}">${rp(s.tunggakan)}</td>
+              <td>
+                <input type="text" placeholder="628xxxxxxxxx" value="${phone}"
+                  onchange="setWA('${s.nama.replace(/'/g,"\\'")}', this.value)"
+                  style="padding:6px 8px;border:1.5px solid var(--line);border-radius:6px;font-size:12px;width:140px;">
+              </td>
+              <td>
+                <button onclick="openWAFor('${s.nama.replace(/'/g,"\\'")}', ${s.tunggakan})"
+                  style="background:#25D366;color:#fff;border:none;padding:6px 12px;border-radius:6px;cursor:pointer;font-size:12px;font-weight:700;">📱 Kirim</button>
+              </td>
+            </tr>
+          `;
+        }).join('')}
+      </tbody>
+    </table>
+  `;
+}
+
+function setWA(nama, phone){
+  waContacts[nama] = phone.trim();
+  saveWA();
+  toast('Nomor WA disimpan');
+}
+
+function openWAFor(nama, tunggakan){
+  const phone = waContacts[nama] || '';
+  const msg = `Halo Bapak/Ibu Orang Tua dari *${nama}*,
+
+Kami dari Admin Les ingin mengingatkan bahwa terdapat tunggakan pembayaran SPP sebesar *${rp(tunggakan)}*.
+
+Mohon segera melakukan pembayaran agar jadwal les ananda tidak terganggu. Terima kasih 🙏
+
+— Admin Les`;
+
+  document.getElementById('waModalInfo').innerHTML =
+    `Siswa: <b>${nama}</b><br>Tunggakan: <b>${rp(tunggakan)}</b>`;
+  document.getElementById('waPhone').value = phone;
+  document.getElementById('waMessage').value = msg;
+  document.getElementById('waModal').classList.add('show');
+}
+
+function openWA(){
+  let phone = document.getElementById('waPhone').value.trim();
+  const msg = document.getElementById('waMessage').value.trim();
+  if(!phone){ alert('Nomor WA wajib diisi!'); return; }
+  phone = phone.replace(/[^0-9]/g, '');
+  if(phone.startsWith('0')) phone = '62' + phone.slice(1);
+
+  const url = `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`;
+  window.open(url, '_blank');
+  closeWAModal();
+}
+
+function closeWAModal(){
+  document.getElementById('waModal').classList.remove('show');
+}
+
+/* ================= FILTER ================= */
+function clearFilter(){
+  document.getElementById('filterMonth').value = '';
+  document.getElementById('search').value = '';
+  render();
+}
+
+/* ================= EXPORT / IMPORT ================= */
+function exportJSON(){
+  const data = {
+    app: 'LesSPP',
+    exportedAt: new Date().toISOString(),
+    transaksi: rows,
+    jadwal: jadwal,
+    waContacts: waContacts
+  };
+  downloadFile('backup-les-spp-' + new Date().toISOString().slice(0,10) + '.json',
+    JSON.stringify(data, null, 2), 'application/json');
+  toast('Backup JSON terunduh');
+}
+
+function importJSON(e){
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try{
+      const parsed = JSON.parse(ev.target.result);
+      let tx, jd, wa;
+      if(Array.isArray(parsed)){
+        tx = parsed; jd = []; wa = {};
+      } else {
+        tx = parsed.transaksi || parsed.rows || [];
+        jd = parsed.jadwal || [];
+        wa = parsed.waContacts || {};
+      }
+      if(!Array.isArray(tx)) throw new Error('Format salah');
+      if(!confirm(`Import ${tx.length} transaksi, ${jd.length} jadwal?\n\nData sekarang akan DIGANTI.`)) return;
+      rows = tx; jadwal = jd; waContacts = wa;
+      save(); saveJadwal(); saveWA();
+      render(); renderJadwal(); renderRekap(); renderWAList();
+      toast(`✅ Berhasil di-restore`);
+    }catch(err){
+      alert('File JSON tidak valid!');
+    }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+}
+
+function exportCSV(){
+  if(rows.length === 0){ alert('Belum ada data untuk diexport.'); return; }
+  const header = 'Tanggal,Jenis,Sub Kategori,Nama Siswa,Kelas,Metode,Nominal,Status\n';
+  const body = rows.map(r =>
+    [r.tgl, r.jenis, r.sub, r.siswa, r.kelas, r.metode, r.nominal, r.status]
+      .map(x => `"${(x||'').toString().replace(/"/g,'""')}"`).join(',')
+  ).join('\n');
+  downloadFile('les-spp-' + new Date().toISOString().slice(0,10) + '.csv',
+    header + body, 'text/csv');
+  toast('CSV terunduh');
+}
+
+function downloadFile(name, content, type){
+  const blob = new Blob(["\uFEFF"+content], {type: type + ';charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+/* ================= INIT ================= */
+render();
+</script>
+</body>
+</html>
